@@ -1,0 +1,54 @@
+def latency_study():
+    try:
+        # Initialization sequence
+        send_gcode_command(ip_address, port, api_key, "G90")  # Absolute mode
+        send_gcode_command(ip_address, port, api_key, "G28")  # Home
+        time.sleep(5)
+        send_gcode_command(ip_address, port, api_key, "G0 Z20 F5000")
+        send_gcode_command(ip_address, port, api_key, "G0 X-6.4303 Y18.3489 F600")
+        send_gcode_command(ip_address, port, api_key, "G0 Z17 F5000")
+
+        # Experiment configuration
+        pause_times = [0.01, 0.1, 1, 10]
+        segment_lengths = [10, 20, 30, 40]
+        run_count = 5
+
+        # Generate a timestamped results file
+        timestamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+        filename = f"latency_results_{timestamp}.csv"
+
+        with open(filename, "w", newline="") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(["Timestamp", "Run", "Segment Length", "Pause Time", "Latency (sec)"])
+
+            for segment_length in segment_lengths:
+                for pause_time in pause_times:
+                    for run in range(1, run_count + 1):
+                        print(f"Run {run}, Segment {segment_length}, Pause {pause_time}")
+
+                        # Start timing
+                        start_time = time.perf_counter()
+
+                        send_gcode_command(ip_address, port, api_key, "M400")
+                        send_gcode_command(ip_address, port, api_key, "OCTO99")
+                        m400_completed_event.clear()
+                        asyncio.run(wait_for_m400_completed())
+
+                        # End timing
+                        end_time = time.perf_counter()
+                        latency = end_time - start_time
+
+                        # Log result
+                        writer.writerow([datetime.now().isoformat(), run, segment_length, pause_time, latency])
+                        print(f"Latency: {latency:.5f} seconds")
+
+                        time.sleep(pause_time)
+
+        # Finish sequence
+        send_gcode_command(ip_address, port, api_key, "G90")
+        send_gcode_command(ip_address, port, api_key, "G0 Z30 F5000")
+        send_gcode_command(ip_address, port, api_key, "G28 X Y")
+        print("Latency study complete.")
+        time.sleep(5)
+    except Exception as e:
+        print(f"Error during latency study: {e}")
